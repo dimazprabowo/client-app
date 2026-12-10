@@ -115,3 +115,119 @@ html.dark::-webkit-scrollbar-thumb {
 .navbar-scroll::-webkit-scrollbar {
     display: none;
 }
+
+/* ============ Auth Branding Panel Animations ============ */
+/* Scoped ke halaman auth (auth-branding-panel / auth-platform-illustration).
+   Semua keyframes prefixed auth-; nonaktif total di prefers-reduced-motion. */
+
+@keyframes auth-fade-up {
+    from { opacity: 0; transform: translateY(18px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes auth-float {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-10px); }
+}
+
+@keyframes auth-float-soft {
+    0%, 100% { transform: translateY(0); }
+    50%      { transform: translateY(-5px); }
+}
+
+@keyframes auth-glow {
+    0%, 100% { opacity: 0.45; transform: scale(1); }
+    50%      { opacity: 0.75; transform: scale(1.12); }
+}
+
+/* Aliran "data" pada connection line SVG (offset = kelipatan dash-period 6 agar loop seamless) */
+@keyframes auth-dash-flow {
+    to { stroke-dashoffset: -24; }
+}
+
+/* Ripple di belakang shield pusat */
+@keyframes auth-pulse-ring {
+    0%   { opacity: 0.35; transform: scale(0.8); }
+    70%  { opacity: 0;    transform: scale(1.55); }
+    100% { opacity: 0;    transform: scale(1.55); }
+}
+
+/* Shimmer lembut pada fill progress bar SVG */
+@keyframes auth-shimmer {
+    0%   { opacity: 0.3; }
+    50%  { opacity: 0.7; }
+    100% { opacity: 0.3; }
+}
+
+/* Node mengorbit ring (rotate penuh; durasi via --orbit-duration per ring) */
+@keyframes auth-orbit {
+    to { transform: rotate(360deg); }
+}
+
+/* Bar equalizer/chart memompa dari baseline bawah */
+@keyframes auth-bar {
+    0%, 100% { transform: scaleY(0.35); }
+    50%      { transform: scaleY(1); }
+}
+
+/* Ignition flicker: lampu "menyala" seperti fluorescent saat pertama load —
+   flicker terkontrol sekali jalan (bukan infinite), lalu settle di opacity 1 */
+@keyframes auth-lamp-ignition {
+    0%   { opacity: 0; }
+    5%   { opacity: 0.9; }
+    10%  { opacity: 0.1; }
+    16%  { opacity: 0.85; }
+    22%  { opacity: 0.15; }
+    30%  { opacity: 1; }
+    37%  { opacity: 0.4; }
+    46%  { opacity: 1; }
+    100% { opacity: 1; }
+}
+
+.auth-anim-fade-up    { animation: auth-fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.auth-anim-float      { animation: auth-float 6s ease-in-out infinite; }
+.auth-anim-float-soft { animation: auth-float-soft 5s ease-in-out infinite; }
+.auth-anim-glow       { animation: auth-glow 8s ease-in-out infinite; }
+.auth-anim-dash       { animation: auth-dash-flow 2.8s linear infinite; }
+.auth-anim-shimmer    { animation: auth-shimmer 3.2s ease-in-out infinite; }
+
+/* Ripple/pulse pada elemen SVG: origin harus center dari bounding box-nya sendiri */
+.auth-anim-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: auth-pulse-ring 2.6s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Orbit: group berisi ring + node; bbox center = pusat ring -> node mengorbit */
+.auth-anim-orbit {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: auth-orbit var(--orbit-duration, 18s) linear infinite;
+}
+
+/* Bar chart/equalizer: origin bottom agar memompa dari baseline */
+.auth-anim-bar {
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: auth-bar 2.4s ease-in-out infinite;
+}
+
+/* Ignition: flicker sekali (~1.5s, delay 0.6s setelah entrance) lalu hold di 1 */
+.auth-anim-lamp-ignition {
+    animation: auth-lamp-ignition 1.5s cubic-bezier(0.4, 0, 0.6, 1) 0.6s both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-anim-fade-up,
+    .auth-anim-float,
+    .auth-anim-float-soft,
+    .auth-anim-glow,
+    .auth-anim-dash,
+    .auth-anim-shimmer,
+    .auth-anim-pulse,
+    .auth-anim-orbit,
+    .auth-anim-bar,
+    .auth-anim-lamp-ignition {
+        animation: none !important;
+    }
+}

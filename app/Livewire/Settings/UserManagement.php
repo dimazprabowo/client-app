@@ -10,7 +10,11 @@ use App\Models\Company;
 use App\Models\User;
 use App\Services\UserService;
 use Barryvdh\DomPDF\Facade\Pdf;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 use Spatie\Permission\Models\Role;
@@ -21,6 +25,7 @@ class UserManagement extends Component
 
     protected $paginationTheme = 'tailwind';
 
+    #[Url]
     public $search = '';
 
     public $roleFilter = '';
@@ -114,12 +119,42 @@ class UserManagement extends Component
         ];
 
         if (! $this->editMode) {
-            $rules['password'] = 'required|string|min:8|confirmed';
+            $rules['password'] = ['required', 'string', Password::defaults(), 'confirmed'];
         } elseif ($this->password) {
-            $rules['password'] = 'string|min:8|confirmed';
+            $rules['password'] = ['string', Password::defaults(), 'confirmed'];
         }
 
         return $rules;
+    }
+
+    /**
+     * Realtime: refresh list & toast ketika ada user baru terdaftar
+     * dari jalur mana pun (Register form, Google OAuth, SSO, API sync, admin create),
+     * atau ketika approval_status berubah / user dihapus dari sesi admin lain.
+     */
+    public function getListeners(): array
+    {
+        return [
+            'echo-private:users.management,UserRegistered' => 'onUserRegistered',
+            'echo-private:users.management,UserApprovalStatusChanged' => 'onApprovalStatusChanged',
+        ];
+    }
+
+    public function onUserRegistered(array $payload): void
+    {
+        $message = ($payload['approval_status'] ?? null) === UserApprovalStatus::Pending->value
+            ? "Pendaftaran baru: {$payload['name']} menunggu persetujuan."
+            : "User baru terdaftar: {$payload['name']}.";
+
+        $this->notifyInfo($message);
+        // Method listener memicu re-render → tabel & pendingCount diperbarui otomatis.
+    }
+
+    public function onApprovalStatusChanged(array $payload): void
+    {
+        // Re-render saja — tanpa toast. Broadcast diterima semua subscriber
+        // channel termasuk admin yang melakukan aksi, yang sudah mendapat
+        // notifikasi suksesnya sendiri.
     }
 
     public function updatingSearch()
@@ -217,7 +252,7 @@ class UserManagement extends Component
     {
         try {
             $this->validate();
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             $this->notifyValidationError($e);
             throw $e;
         }
@@ -253,7 +288,7 @@ class UserManagement extends Component
             $this->notifySuccess($message);
             $this->closeModal();
             $this->resetForm();
-        } catch (\Illuminate\Auth\Access\AuthorizationException $e) {
+        } catch (AuthorizationException $e) {
             $this->notifyError('Anda tidak memiliki izin untuk melakukan aksi ini.');
         } catch (\Exception $e) {
             $this->notifyError('Terjadi kesalahan sistem. Silakan coba lagi.');
@@ -276,8 +311,9 @@ class UserManagement extends Component
 
             $service->delete($user);
             $this->notifySuccess('User berhasil dihapus!');
+            $this->dispatch('user-management-changed');
             $this->showDeleteModal = false;
-        } catch (\Illuminate\Auth\Access\AuthorizationException $e) {
+        } catch (AuthorizationException $e) {
             $this->notifyError('Anda tidak dapat menghapus akun ini.');
         } catch (\Exception $e) {
             $this->notifyError('Terjadi kesalahan sistem. Silakan coba lagi.');
@@ -294,7 +330,7 @@ class UserManagement extends Component
 
             $status = $user->is_active ? 'diaktifkan' : 'dinonaktifkan';
             $this->notifySuccess("User berhasil {$status}!");
-        } catch (\Illuminate\Auth\Access\AuthorizationException $e) {
+        } catch (AuthorizationException $e) {
             $this->notifyError('Anda tidak dapat mengubah status akun ini.');
         } catch (\Exception $e) {
             $this->notifyError('Terjadi kesalahan sistem. Silakan coba lagi.');
@@ -313,15 +349,15 @@ class UserManagement extends Component
     {
         try {
             $this->validate([
-                'newPassword' => 'required|string|min:8|same:newPasswordConfirmation',
+                'newPassword' => ['required', 'string', Password::defaults(), 'same:newPasswordConfirmation'],
                 'newPasswordConfirmation' => 'required',
             ], [
                 'newPassword.required' => 'Password wajib diisi',
-                'newPassword.min' => 'Password minimal 8 karakter',
+                'newPassword.password' => 'Password minimal 8 karakter',
                 'newPassword.same' => 'Password tidak cocok',
                 'newPasswordConfirmation.required' => 'Konfirmasi password wajib diisi',
             ]);
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             $this->notifyValidationError($e);
             throw $e;
         }
@@ -334,7 +370,7 @@ class UserManagement extends Component
 
             $this->notifySuccess('Password berhasil direset!');
             $this->closeResetPasswordModal();
-        } catch (\Illuminate\Auth\Access\AuthorizationException $e) {
+        } catch (AuthorizationException $e) {
             $this->notifyError('Anda tidak memiliki izin untuk mereset password.');
         } catch (\Exception $e) {
             $this->notifyError('Terjadi kesalahan sistem. Silakan coba lagi.');
@@ -393,8 +429,9 @@ class UserManagement extends Component
             $service->approveUser($user, auth()->user());
 
             $this->notifySuccess("User {$user->name} berhasil disetujui!");
+            $this->dispatch('user-management-changed');
             $this->closeApproveModal();
-        } catch (\Illuminate\Auth\Access\AuthorizationException $e) {
+        } catch (AuthorizationException $e) {
             $this->notifyError('Anda tidak memiliki izin untuk menyetujui pendaftaran ini.');
         } catch (\DomainException $e) {
             $this->notifyError($e->getMessage());
@@ -431,7 +468,7 @@ class UserManagement extends Component
                 'rejectionReason.min' => 'Alasan penolakan minimal 5 karakter',
                 'rejectionReason.max' => 'Alasan penolakan maksimal 500 karakter',
             ]);
-        } catch (\Illuminate\Validation\ValidationException $e) {
+        } catch (ValidationException $e) {
             $this->notifyValidationError($e);
             throw $e;
         }
@@ -443,8 +480,9 @@ class UserManagement extends Component
             $service->rejectUser($user, auth()->user(), $this->rejectionReason);
 
             $this->notifySuccess("User {$user->name} telah ditolak.");
+            $this->dispatch('user-management-changed');
             $this->closeRejectModal();
-        } catch (\Illuminate\Auth\Access\AuthorizationException $e) {
+        } catch (AuthorizationException $e) {
             $this->notifyError('Anda tidak memiliki izin untuk menolak pendaftaran ini.');
         } catch (\DomainException $e) {
             $this->notifyError($e->getMessage());

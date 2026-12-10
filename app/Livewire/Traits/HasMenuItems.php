@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Notification;
 use App\Models\SystemConfiguration;
 use App\Models\User;
+use App\Services\UserService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Spatie\Permission\Models\Role;
@@ -124,10 +125,13 @@ trait HasMenuItems
             ];
         }
         if ($perms['users_view']) {
+            $pendingUsers = app(UserService::class)->getPendingApprovalCount();
             $settingsChildren[] = [
                 'name' => 'Manajemen User',
                 'route' => 'settings.users',
                 'active' => $req->routeIs('settings.users'),
+                'badge' => $pendingUsers,
+                'badgeTitle' => 'pendaftaran menunggu persetujuan',
             ];
         }
         if ($perms['roles_view']) {
@@ -143,6 +147,9 @@ trait HasMenuItems
                 'icon' => 'cog',
                 'active' => $req->routeIs('settings.*'),
                 'children' => $settingsChildren,
+                // Badge di parent agar tetap terlihat saat grup menu collapsed
+                'badge' => collect($settingsChildren)->sum('badge'),
+                'badgeTitle' => 'pendaftaran menunggu persetujuan',
             ];
         }
 
@@ -153,22 +160,28 @@ trait HasMenuItems
     }
 
     /**
-     * Listener realtime badge Chat — diwarisi Sidebar & Navigation.
-     * NewChatMessage: pesan masuk menaikkan badge.
-     * chat-unread-changed: di-dispatch ChatIndex saat pesan dibaca/chat ditutup.
+     * Listener realtime badge — diwarisi Sidebar & Navigation.
+     * NewChatMessage / chat-unread-changed: badge unread chat naik-turun.
+     * UserRegistered / UserApprovalStatusChanged: badge pending approval
+     * naik saat pendaftaran, turun saat approve/reject/hapus user.
      */
     public function getListeners(): array
     {
         $userId = Auth::id();
 
         return [
-            "echo-private:user.{$userId},NewChatMessage" => 'refreshUnreadChatBadge',
-            'chat-unread-changed' => 'refreshUnreadChatBadge',
+            "echo-private:user.{$userId},NewChatMessage" => 'refreshMenuBadges',
+            'chat-unread-changed' => 'refreshMenuBadges',
+            'echo-private:users.management,UserRegistered' => 'refreshMenuBadges',
+            'echo-private:users.management,UserApprovalStatusChanged' => 'refreshMenuBadges',
+            // Livewire-side fallback from UserManagement actions — refreshes
+            // badges even when the Echo/Reverb subscription isn't delivering.
+            'user-management-changed' => 'refreshMenuBadges',
         ];
     }
 
-    public function refreshUnreadChatBadge(): void
+    public function refreshMenuBadges(): void
     {
-        // Re-render: getMenuItems() menghitung ulang badge unread chat
+        // Re-render: getMenuItems() menghitung ulang badge unread chat & pending users
     }
 }

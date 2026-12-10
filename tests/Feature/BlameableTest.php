@@ -45,6 +45,23 @@ class BlameableTest extends TestCase
         $this->assertNull($company->updated_by);
     }
 
+    public function test_stale_session_of_deleted_user_does_not_leak_into_audit_columns(): void
+    {
+        $user = User::factory()->create();
+        auth()->login($user);
+
+        $user->delete();
+        auth()->forgetGuards();
+
+        $this->assertNull(auth()->user());
+        $this->assertSame($user->id, auth()->id());
+
+        $company = Company::create(['code' => 'CMP5', 'name' => 'Perusahaan Stale', 'status' => 'active']);
+
+        $this->assertNull($company->created_by);
+        $this->assertNull($company->updated_by);
+    }
+
     public function test_creator_and_updater_relations_resolve_users(): void
     {
         $user = User::factory()->create();

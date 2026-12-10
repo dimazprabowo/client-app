@@ -11,6 +11,7 @@ return new class extends Migration
         Schema::table('users', function (Blueprint $table) {
             $table->foreignId('company_id')->nullable()->after('id')->constrained('companies')->onDelete('set null');
             $table->string('phone', 20)->nullable()->after('email');
+            $table->string('google_id')->nullable()->unique()->after('email');
             $table->string('position')->nullable()->after('phone');
             $table->boolean('is_active')->default(true)->after('position');
 
@@ -39,8 +40,9 @@ return new class extends Migration
             $table->dropForeign(['created_by']);
             $table->dropForeign(['updated_by']);
             $table->dropIndex(['approval_status']);
+            $table->dropUnique(['google_id']);
             $table->dropColumn([
-                'company_id', 'phone', 'position', 'is_active',
+                'company_id', 'phone', 'google_id', 'position', 'is_active',
                 'approval_status', 'approved_by', 'approved_at',
                 'rejected_by', 'rejected_at', 'rejection_reason',
                 'created_by', 'updated_by',
